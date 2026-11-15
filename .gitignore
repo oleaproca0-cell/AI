@@ -15,6 +15,9 @@ pgadmin
 node_modules/
 dist/
 file*
+langfuse
+langfuse/*
+/langfuse4
 
 # Compiled Java class files
 *.class
@@ -53,3 +56,16 @@ Thumbs.db
 *.tiff
 *.avi
 *.flv
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python environment and caches
+venv313/
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Local runner diagnostics
+runner-diagnostics/

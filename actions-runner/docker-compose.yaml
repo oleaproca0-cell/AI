@@ -1,0 +1,15 @@
+services:
+  github-runner:
+    build: .
+    image: gh-runner
+    container_name: github-actions-runner
+    restart: unless-stopped
+
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+
+    environment:
+      GITHUB_URL: "${GITHUB_URL}"
+      RUNNER_TOKEN: "${RUNNER_TOKEN}"
+      RUNNER_NAME: "local-docker-runner2"
+      RUNNER_LABELS: "local-service"
