@@ -14,7 +14,7 @@ pgadmin
 # Node artifact files
 node_modules/
 dist/
-file*
+
 langfuse
 langfuse/*
 /langfuse4
