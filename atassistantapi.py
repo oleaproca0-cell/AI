@@ -1,7 +1,7 @@
 from dotenv import load_dotenv
 
 load_dotenv()  # первым делом, до импорта langfuse: читает ключи из .env
-
+from answer_rules import build_answer
 from fastapi import FastAPI, HTTPException, Query, Body
 from pydantic import BaseModel
 from typing import List
@@ -73,152 +73,144 @@ def search_by_context(query: str = Query(...), limit: int = 5):
             conn.close()
 
 
-# ---------- Ответы (с трассировкой Langfuse) ----------
+# ---------- Ответы с проверкой цитат и источниками ----------
 
-@app.get("/at_data/answer")
-def generate_ollama_answer(question: str = Query(..., description="User's question")):
+def retrieve_answer_documents(question):
+    with _client.start_as_current_observation(
+        name="embed",
+        input={"query": question},
+    ) as span:
+        vector = calcEmbed(question)
+        span.update(output={"dimensions": len(vector)})
+
     conn = None
     cur = None
+
+    try:
+        conn = getDbCon()
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT id, page, title, context
+            FROM at_data
+            WHERE context_vector IS NOT NULL
+              AND context_vector <=> %s::vector < 0.5
+            ORDER BY context_vector <=> %s::vector
+            LIMIT 5
+        """, (vector, vector))
+
+        return [
+            {
+                "id": row[0],
+                "page": row[1],
+                "title": row[2],
+                "context": row[3],
+            }
+            for row in cur.fetchall()
+        ]
+    finally:
+        if cur is not None:
+            cur.close()
+        if conn is not None:
+            conn.close()
+
+
+def generate_evidence(messages):
+    with _client.start_as_current_observation(
+        as_type="generation",
+        name="ollama-chat",
+        model=OLLAMA_MODEL,
+        input=messages,
+    ) as span:
+        response = ollama.chat(
+            model=OLLAMA_MODEL,
+            messages=messages,
+            format={
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "enum": ["supported", "insufficient"],
+                    },
+                    "evidence": {
+                        "type": "array",
+                        "maxItems": 3,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "source_id": {"type": "integer"},
+                                "quote": {"type": "string"},
+                            },
+                            "required": ["source_id", "quote"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["status", "evidence"],
+                "additionalProperties": False,
+            },
+            options={"temperature": 0},
+        )
+        raw = response["message"]["content"]
+        print("MODEL EVIDENCE:", repr(raw), flush=True)
+        span.update(output=raw)
+        return raw
+
+
+def answer_with_rules(question, history):
+    if not question.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Question cannot be empty",
+        )
+
     try:
         with _client.start_as_current_observation(
-            name="answer", input={"query": question}
+            name="answer",
+            input={"query": question},
         ) as trace:
-
-            # шаг эмбеддинга вопроса как вложенная запись
-            with _client.start_as_current_observation(
-                name="embed", input={"query": question}
-            ) as embed_trace:
-                query_vector = calcEmbed(question)
-                embed_trace.update(output=query_vector)
-
-            conn = getDbCon()
-            cur = conn.cursor()
-
-            cur.execute("""
-                SELECT context, context_vector <=> %s::vector AS distance
-                FROM at_data
-                WHERE context_vector <=> %s::vector < 0.5
-                ORDER BY context_vector <=> %s::vector
-                LIMIT 5
-            """, (query_vector, query_vector, query_vector))
-
-            rows = cur.fetchall()
-            if not rows:
-                raise HTTPException(status_code=404, detail="No similar context found")
-
-            combined_context = "\n".join([f"Chunk: {row[0]}" for row in rows])
-
-            llm_messages = [
-                {"role": "system", "content": SYSTEM_PROMPT.format(context=combined_context)},
-                {"role": "user", "content": question},
-            ]
-
-            # вызов модели как вложенный шаг generation
-            with _client.start_as_current_observation(
-                as_type="generation",
-                name="ollama-chat",
-                model=OLLAMA_MODEL,
-                input=llm_messages,
-            ) as gen:
-                response = ollama.chat(model=OLLAMA_MODEL, messages=llm_messages)
-                answer = response["message"]["content"].strip()
-                gen.update(output=answer)
-
-            trace.update(output={"answer": answer})
-
-            return {"question": question, "answer": answer}
+            data = build_answer(
+                question=question,
+                history=history,
+                retrieve=retrieve_answer_documents,
+                generate=generate_evidence,
+            )
+            trace.update(output=data)
+            return data
 
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-    finally:
-        if cur:
-            cur.close()
-        if conn:
-            conn.close()
+    except Exception as error:
+        print("Answer error:", repr(error), flush=True)
+        raise HTTPException(
+            status_code=500,
+            detail="The assistant could not process the request. "
+                   "Check the API terminal.",
+        ) from error
+
+
+@app.get("/at_data/answer")
+def generate_ollama_answer(
+    question: str = Query(..., description="User's question"),
+):
+    return answer_with_rules(question, [])
 
 
 @app.post("/at_data/answer")
 def generate_ollama_answer_chat(messages: List[str] = Body(...)):
     if not messages or not messages[-1].strip():
-        raise HTTPException(status_code=400, detail="Question cannot be empty")
-    print("Start generate_ollama_answer ", len(messages) if messages and len(messages) else "0", flush=True)
-    conn = None
-    cur = None
-    try:
-        history = messages[:-1]
-        question = messages[-1]
-        print(f"history: {history}", flush=True)  # DEBUG
-        print(f"question: {question}", flush=True)  # DEBUG
-        with _client.start_as_current_observation(
-            name="answer", input={"query": question}
-        ) as trace:
+        raise HTTPException(
+            status_code=400,
+            detail="Question cannot be empty",
+        )
 
-            # шаг эмбеддинга вопроса как вложенная запись
-            with _client.start_as_current_observation(
-                name="embed", input={"query": question}
-            ) as embed_trace:
-                query_vector = calcEmbed(question)
-                print(f"[POST embed] {question!r}, размер вектора: {len(query_vector)}", flush=True)
-                embed_trace.update(output=query_vector)
+    if len(messages) % 2 == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Expected alternating user/assistant messages "
+                   "ending with a user question",
+        )
 
-            conn = getDbCon()
-            cur = conn.cursor()
-
-            cur.execute("""
-                SELECT context, context_vector <=> %s::vector AS distance
-                FROM at_data
-                WHERE context_vector <=> %s::vector < 0.5
-                ORDER BY context_vector <=> %s::vector
-                LIMIT 5
-            """, (query_vector, query_vector, query_vector))
-
-            rows = cur.fetchall()
-            if not rows:
-                print(f"[ERROR] No similar context found for question {question}")
-                raise HTTPException(status_code=500, detail="No similar context found")
-
-            combined_context = "\n".join([f"Chunk: {row[0]}" for row in rows])
-
-            # чётные сообщения истории: user, нечётные: assistant
-            history_messages = [
-                {"role": "user" if i % 2 == 0 else "assistant", "content": msg}
-                for i, msg in enumerate(history)
-            ]
-            history_messages.append({"role": "user", "content": question})
-
-            llm_messages = [
-                {"role": "system", "content": SYSTEM_PROMPT.format(context=combined_context)}
-            ] + history_messages
-
-            # вызов модели как вложенный шаг generation
-            with _client.start_as_current_observation(
-                as_type="generation",
-                name="ollama-chat",
-                model=OLLAMA_MODEL,
-                input=llm_messages,
-            ) as gen:
-                response = ollama.chat(model=OLLAMA_MODEL, messages=llm_messages)
-                answer = response["message"]["content"].strip()
-                gen.update(output=answer)
-
-            print("got response: ", answer)
-            trace.update(output={"answer": answer})
-
-            return {"question": question, "answer": answer}
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        print("HTTPException", str(e))
-        raise HTTPException(status_code=500, detail=str(e))
-    finally:
-        if cur:
-            cur.close()
-        if conn:
-            conn.close()
-
+    return answer_with_rules(messages[-1], messages[:-1])
 
 # ---------- CRUD (без изменений) ----------
 
