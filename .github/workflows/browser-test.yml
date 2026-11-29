@@ -1,0 +1,47 @@
+name: Browser test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-browser-test
+  cancel-in-progress: false
+
+jobs:
+  selenium:
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 15
+
+    env:
+      SELENOID_URL: http://host.docker.internal:4444/wd/hub
+      UI_URL: http://host.docker.internal:7860
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test dependencies
+        run: |
+          python -m venv .venv-ci
+          .venv-ci/bin/python -m pip install "selenium>=4.27,<5"
+
+      - name: Check Selenoid and application
+        run: |
+          curl --fail --show-error --silent --max-time 15 \
+            http://host.docker.internal:4444/status
+          curl --fail --show-error --silent --max-time 30 \
+            "$UI_URL" -o /dev/null
+
+      - name: Run browser test
+        run: .venv-ci/bin/python test_selenium.py
