@@ -1,0 +1,44 @@
+services:
+  selenoid:
+    image: aerokube/selenoid:latest-release
+    container_name: selenoid
+    environment:
+      DOCKER_API_VERSION: "1.40"
+    ports:
+      - "127.0.0.1:4444:4444"
+    volumes:
+      - "./browsers.json:/etc/selenoid/browsers.json:ro"
+      - "/var/run/docker.sock:/var/run/docker.sock"
+    command:
+      - "-conf"
+      - "/etc/selenoid/browsers.json"
+      - "-container-network"
+      - "ai-course-selenoid"
+      - "-limit"
+      - "1"
+      - "-timeout"
+      - "5m"
+      - "-session-attempt-timeout"
+      - "90s"
+      - "-capture-driver-logs"
+    networks:
+      - browser-network
+
+  selenoid-ui:
+    image: aerokube/selenoid-ui:latest-release
+    container_name: selenoid-ui
+    ports:
+      - "127.0.0.1:8082:8080"
+    command:
+      - "--selenoid-uri"
+      - "http://selenoid:4444"
+      - "-service-startup-timeout"
+      - "90s"
+    depends_on:
+      - selenoid
+    networks:
+      - browser-network
+
+networks:
+  browser-network:
+    name: ai-course-selenoid

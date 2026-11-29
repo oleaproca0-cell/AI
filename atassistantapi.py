@@ -141,6 +141,8 @@ def generate_ollama_answer(question: str = Query(..., description="User's questi
 
 @app.post("/at_data/answer")
 def generate_ollama_answer_chat(messages: List[str] = Body(...)):
+    if not messages or not messages[-1].strip():
+        raise HTTPException(status_code=400, detail="Question cannot be empty")
     print("Start generate_ollama_answer ", len(messages) if messages and len(messages) else "0", flush=True)
     conn = None
     cur = None
@@ -222,6 +224,8 @@ def generate_ollama_answer_chat(messages: List[str] = Body(...)):
 
 @app.get("/at_data/")
 def show_pages():
+    conn = None
+    cur = None
     try:
         conn = getDbCon()
         cur = conn.cursor()
@@ -237,15 +241,18 @@ def show_pages():
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
-        cur.close()
-        conn.close()
+        if cur is not None:
+            cur.close()
+        if conn is not None:
+            conn.close()
 
 
 @app.post("/at_data/", status_code=201)
 def add_page(info: PageInfo):
     if not info.page.strip() or not info.title.strip() or not info.context.strip():
         raise HTTPException(status_code=400, detail="Fields must not be empty")
-
+    conn = None
+    cur = None
     try:
         conn = getDbCon()
         cur = conn.cursor()
@@ -269,12 +276,16 @@ def add_page(info: PageInfo):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
-        cur.close()
-        conn.close()
+        if cur is not None:
+            cur.close()
+        if conn is not None:
+            conn.close()
 
 
 @app.get("/at_data/{page_id}")
 def get_page_by_id(page_id: int):
+    conn = None
+    cur = None
     try:
         conn = getDbCon()
         cur = conn.cursor()
@@ -297,15 +308,18 @@ def get_page_by_id(page_id: int):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
-        cur.close()
-        conn.close()
+        if cur is not None:
+            cur.close()
+        if conn is not None:
+            conn.close()
 
 
 @app.put("/at_data/{page_id}")
 def update_page(page_id: int, info: PageInfo):
     if not info.page.strip() or not info.title.strip() or not info.context.strip():
         raise HTTPException(status_code=400, detail="Fields must not be empty")
-
+    conn = None
+    cur = None
     try:
         conn = getDbCon()
         cur = conn.cursor()
@@ -335,12 +349,16 @@ def update_page(page_id: int, info: PageInfo):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
-        cur.close()
-        conn.close()
+        if cur is not None:
+            cur.close()
+        if conn is not None:
+            conn.close()
 
 
 @app.delete("/at_data/{page_id}")
 def delete_page(page_id: int):
+    conn = None
+    cur = None
     try:
         conn = getDbCon()
         cur = conn.cursor()
@@ -357,8 +375,10 @@ def delete_page(page_id: int):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
-        cur.close()
-        conn.close()
+        if cur is not None:
+            cur.close()
+        if conn is not None:
+            conn.close()
 
 
 # ---------- Запуск и самопроверка в этом же файле ----------

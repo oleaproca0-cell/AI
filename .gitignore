@@ -66,6 +66,12 @@ venv313/
 .venv/
 __pycache__/
 .pytest_cache/
-
+.venv-ci/
 # Local runner diagnostics
 runner-diagnostics/
+# Local backups and generated files
+gradio_app_before_design.py
+/postgresql.conf
+ui-backups/
+.allied-preview.sqlite3*
+.venv-ci/

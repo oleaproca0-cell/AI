@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Allied Testing — Knowledge Assistant</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+<svg class="icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+ <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4H3V6a2 2 0 0 1 2-2Z"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+ <symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 8a8 8 0 0 0-14-3L3 8m0-6v6h6M4 16a8 8 0 0 0 14 3l3-3m0 6v-6h-6"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="3" width="12" height="16" rx="1"/><path d="M5 7H3v15h12v-1"/></symbol>
+ <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 15-1 6 6-1L21 8l-5-5L4 15Zm10-10 5 5M3 23h18"/></symbol>
+ <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 16h12l1-16M10 10v8m4-8v8"/></symbol>
+</defs></svg>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Allied Testing home"><span>ALLIED</span><span>TESTING</span></a>
+  <div class="product-name">KNOWLEDGE ASSISTANT</div>
+  <nav aria-label="Suggested topics"><button data-question="Tell me about Allied Testing.">About <svg><use href="#i-arrow"/></svg></button><button data-question="What services does Allied Testing offer?">Services <svg><use href="#i-arrow"/></svg></button><button data-question="How can I contact Allied Testing?">Contact <svg><use href="#i-arrow"/></svg></button></nav>
+</header>
+<section class="hero" aria-label="Company knowledge">
+ <div class="hero-copy"><div class="eyebrow"><span>01 / COMPANY KNOWLEDGE</span><i class="slashes" aria-hidden="true"></i><i class="rule"></i></div><h1>Company knowledge. One conversation.</h1><span id="demo-badge" hidden>PREVIEW MODE · SAMPLE ANSWERS · NOT CONNECTED TO YOUR API</span></div>
+ <img class="hero-art" src="/assets/industrial.svg" alt="" aria-hidden="true">
+</section>
+<main class="workspace">
+ <aside class="sidebar" aria-label="Conversation history">
+  <button class="new-chat" id="new-chat"><span class="plus">＋</span> NEW CHAT</button>
+  <label class="search-box"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search conversations" autocomplete="off" aria-label="Search conversations"></label>
+  <div class="section-heading"><span>CONVERSATIONS</span><i></i></div>
+  <div id="history" class="history" aria-label="Saved conversations"><p class="muted">Loading conversations…</p></div>
+  <details class="suggestions" open><summary>SUGGESTED QUESTIONS</summary><button data-question="What services does Allied Testing offer?">What services do you offer? <span>→</span></button><button data-question="How can I contact Allied Testing?">How can I contact you? <span>→</span></button></details>
+ </aside>
+ <section class="chat-panel" aria-label="Chat">
+  <header class="chat-header"><button id="mobile-history" aria-label="Show conversation history" aria-expanded="false">☰</button><h2 id="chat-title">NEW CONVERSATION</h2><i class="rule"></i><button id="clear-chat"><svg><use href="#i-retry"/></svg> <span>Clear messages</span></button></header>
+  <div id="messages" class="messages" role="log" aria-label="Messages" aria-live="polite" aria-relevant="additions"></div>
+  <div class="compose-area">
+   <div id="error" class="error-box" role="alert" hidden></div>
+   <form id="composer"><label class="sr-only" for="question">Ask question</label><div class="input-frame"><textarea id="question" placeholder="Ask question" rows="1" maxlength="12000" required></textarea></div><button id="send" type="submit">SEND <svg><use href="#i-arrow"/></svg></button></form>
+   <div class="composer-help"><span>Enter to send <b>·</b> Shift + Enter for a new line</span><span id="generation-status" role="status"></span></div>
+  </div>
+ </section>
+</main>
+<footer class="footer"><strong>ALLIED TESTING</strong><span>/</span><span>STUDENT PROJECT</span><i class="rule"></i><i class="slashes"></i><span class="footer-end">AI ASSISTANT</span></footer>
+<div id="context-menu" class="context-menu" hidden><button id="rename-chat"><svg><use href="#i-edit"/></svg>Rename</button><button id="delete-chat"><svg><use href="#i-trash"/></svg>Delete</button></div>
+<dialog id="modal"><form id="modal-form"><h2 id="modal-title">Rename conversation</h2><p id="modal-description"></p><label id="rename-label" for="rename-input">Conversation name</label><input id="rename-input" maxlength="100" autocomplete="off"><div class="modal-actions"><button type="button" id="modal-cancel">Cancel</button><button type="submit" id="modal-confirm">Save</button></div></form></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
